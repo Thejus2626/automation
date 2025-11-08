@@ -1,0 +1,37 @@
+---
+- name: Local demo - verify Docker container and HTTP response (To-Do API)
+  hosts: localhost
+  connection: local
+  gather_facts: no
+
+  tasks:
+    - name: List docker containers (formatted)
+      command: >
+        {% raw %}docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Ports}}"{% endraw %}
+      register: docker_ps
+
+    - name: Show docker ps output
+      debug:
+        var: docker_ps.stdout_lines
+
+    - name: Wait for To-Do API to be available (curl check)
+      command: >
+        bash -c "for i in {1..10}; do curl -sSf http://localhost:5002/ && exit 0 || sleep 1; done; exit 1"
+      register: curl_result
+      failed_when: curl_result.rc != 0
+      changed_when: false
+
+    - name: Show curl result
+      debug:
+        msg: "HTTP OK - To-Do API responded on localhost:5002"
+
+    - name: Test POST to /tasks (optional quick functional check)
+      command: >
+        bash -c "curl -s -X POST -H 'Content-Type: application/json' -d '{\"title\":\"test\",\"done\":false}' http://localhost:5002/tasks || true"
+      register: post_result
+      changed_when: false
+      failed_when: false
+
+    - name: Show POST result (first lines)
+      debug:
+        var: post_result.stdout_lines[:5]
